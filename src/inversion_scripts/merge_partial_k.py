@@ -4,38 +4,17 @@ import pickle as pickle
 import numpy as np
 import xarray as xr
 from pathlib import Path
+from src.inversion_scripts.satellite_products import get_satellite_product
 from src.inversion_scripts.utils import (
     load_obj,
-    calculate_superobservation_error,
     ensure_float_list,
     map_files_to_reference,
 )
 from src.utilities.config_utils import load_config
-
-
-def calc_so(obs_error, obs_GC):
-    """Calculate the superobservation error for each observation given the observation error"""
-    # calculate superobservation error
-    s_superO_1 = calculate_superobservation_error(obs_error, 1)
-    s_superO_p = np.array(
-        [
-            calculate_superobservation_error(obs_error, p) if p >= 1 else s_superO_1
-            for p in obs_GC[:, 4]
-        ]
-    )
-    # scale error variance by gP value following Chen et al. 2023
-    gP = s_superO_p**2 / s_superO_1**2
-    obs_error = obs_error**2
-    obs_error = gP * obs_error
-
-    # check to make sure obs_err isn't negative, set 1 as default value
-    obs_error = [obs if obs > 0 else 1 for obs in obs_error]
-    return obs_error
-
 from functools import partial
 print = partial(print, flush = True)
 
-def merge_partial_k(satdat_dir, lat_bounds, lon_bounds, obs_errs, precomp_K):
+def merge_partial_k(satdat_dir, lat_bounds, lon_bounds, obs_errs, precomp_K, satellite_product):
     """
     Description:
         This function is used to generate the full jacobian matrix (K), observations (y),
@@ -55,6 +34,7 @@ def merge_partial_k(satdat_dir, lat_bounds, lon_bounds, obs_errs, precomp_K):
         lat_bounds   [list]: list of latitude bounds to consider each bound is a tuple
         lon_bounds   [list]: list of longitude bounds to consider each bound is a tuple
         obs_errs     [list]: list observational error values
+        satellite_product [str]: name of the satellite product to use for superobservation error calculation
         precomp_K [boolean]: whether or not to use precomputed jacobian matrices
     """
     # Get observed and GEOS-Chem-simulated TROPOMI columns
@@ -117,7 +97,7 @@ def merge_partial_k(satdat_dir, lat_bounds, lon_bounds, obs_errs, precomp_K):
 
         for obs_err in obs_errs:
             key = f"so_{obs_err}"
-            obs_error = calc_so(obs_err, obs_GC)
+            obs_error = get_satellite_product(satellite_product).superobservation_error(obs_err, obs_GC)
             so_dict[key][i] = obs_error
 
     K = np.concatenate(K_list, axis=0)
@@ -141,6 +121,7 @@ if __name__ == "__main__":
 
     # Load config file
     config = load_config(config_path)
+    satellite_product = config["SatelliteProduct"]
 
     # Ensure obs_error is a list of floats
     obs_errors = ensure_float_list(config["ObsError"])
@@ -157,7 +138,7 @@ if __name__ == "__main__":
 
     # Paths to GEOS/satellite data
     gc_bkgd, obs_satellite, jacobian_K, so_dict = merge_partial_k(
-        satdat_dir, lat_bounds, lon_bounds, obs_errors, precomputed_jacobian
+        satdat_dir, lat_bounds, lon_bounds, obs_errors, precomputed_jacobian, satellite_product,
     )
 
     np.savez("full_jacobian_K.npz", K=jacobian_K)
