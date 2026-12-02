@@ -333,7 +333,7 @@ def imi_preview(
         vmax=species_max,
         lon_bounds=lon_bounds,
         lat_bounds=lat_bounds,
-        title=f"Satellite $X_{species}$",
+        title=f"Satellite X_{species}",
         cbar_label="Column mixing ratio (ppb)",
         mask=mask if config["isRegional"] else None,
         only_ROI=False,
