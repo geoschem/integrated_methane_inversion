@@ -122,17 +122,20 @@ ShapeFile: "resources/shapefiles/PermianBasin_Extent_201712.shp"
 ## - PriorErrorOH is a relative fraction (e.g. 0.1 = 10%)
 ## - PriorErrorBCs is in ppb
 ## - PriorErrorBufferElements is a relative fraction (e.g., 2 = 200%)
+## - BCBias is the bias (in ppb) applied to the optimized boundary condition "scale factors" 
+##   - Example: MethaneSAT observations have a bias of +3ppb relative to the TROPOMI boundary conditions
 ## - SoftplusErrors enforces positivity on the normal inversion via a smooth softplus constraint
 ##   (SoftplusScale sets its smoothing, 0.1 ~ ReLU). Mutually exclusive with LognormalErrors; both false
 ##   runs the standard normal (Gaussian) inversion.
 LognormalErrors: false
 SoftplusErrors: false
 SoftplusScale: 0.1
-PriorError: [0.5]
-PriorErrorBCs: [10.0]
+PriorError: [0.5, 0.75, 1.0]
+PriorErrorBCs: [1.0, 5.0]
 PriorErrorBufferElements: [2]
-ObsError: [15]
-Gamma: [1.0]
+ObsError: [10, 15]
+Gamma: [0.01, 0.1, 0.5, 1.0]
+BCBias: 0 # in ppb
 PrecomputedJacobian: false
 OffDiagonalPriorCov: false
 LengthScalePriorCov: 25  ## in km, only used if OffDiagonalPriorCov is true
