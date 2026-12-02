@@ -105,7 +105,7 @@ OptimizeBCs: true
 
 ## Point source datasets
 ## Used for visualizations and state vector clustering
-PointSourceDatasets: ["SRON"]
+PointSourceDatasets: ["SRON" "IMEO", "CarbonMapper"]
 
 ## Clustering Options
 ReducedDimensionStateVector: false
@@ -128,8 +128,8 @@ ShapeFile: "/home/ubuntu/integrated_methane_inversion/resources/shapefiles/Permi
 ## - If lognormal PriorError is the geometric standard deviation (e.g. 2 = factor of 2 uncertainty)
 ## - PriorErrorOH is a relative fraction (e.g. 0.1 = 10%)
 ## - PriorErrorBCs is in ppb
-## - PriorErrorBufferElements is only used if LognormalErrors is true
-## - BCBias is the bias applied to the optimized boundary condition "scale factors" 
+## - PriorErrorBufferElements is a relative fraction (e.g., 2 = 200%)
+## - BCBias is the bias (in ppb) applied to the optimized boundary condition "scale factors" 
 ##   - Example: MethaneSAT observations have a bias of +3ppb relative to the TROPOMI boundary conditions
 ## - SoftplusErrors enforces positivity on the normal inversion via a smooth softplus constraint
 ##   (SoftplusScale sets its smoothing, 0.1 ~ ReLU). Mutually exclusive with LognormalErrors; both false
@@ -137,11 +137,11 @@ ShapeFile: "/home/ubuntu/integrated_methane_inversion/resources/shapefiles/Permi
 LognormalErrors: false
 SoftplusErrors: false
 SoftplusScale: 0.1
-PriorError: [0.5]
-PriorErrorBCs: [10.0]
-PriorErrorBufferElements: [0.5]
-ObsError: [15]
-Gamma: [1.0]
+PriorError: [0.5, 0.75, 1.0]
+PriorErrorBCs: [1.0, 5.0]
+PriorErrorBufferElements: [2]
+ObsError: [10, 15]
+Gamma: [0.01, 0.1, 0.5, 1.0]
 BCBias: 0 # in ppb
 PrecomputedJacobian: false
 OffDiagonalPriorCov: false
@@ -251,7 +251,7 @@ TCCON: false
 AIRS: false
 
 ## Use global boundary condition files for initial conditions
-UseBCsForRestart: False
+UseBCsForRestart: false
 
 ##------------------------------------------------------------------
 ## Settings for running on local cluster
