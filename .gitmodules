@@ -2,3 +2,6 @@
 	path = GOOPy
 	url = https://github.com/pennelise/GOOPy.git
 	branch = main
+[submodule "write_blended_files"]
+	path = write_blended_files
+	url = git@github.com:vedrau/write_blended_files.git

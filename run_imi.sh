@@ -206,6 +206,62 @@ else
     # use existing tropomi data and create a symlink to it
     if [[ ! -L $satelliteCache ]]; then
         ln -s $DataPathObs $satelliteCache
+        if [[ "$SatelliteProduct" == "BlendedTROPOMI" ]]; then
+            blendedEnvFile="${InversionPath}/write_blended_files/resources/environment.yml"
+            if ! conda env list | awk '$1 == "blnd_env" { found=1 } END { exit !found }'; then
+                printf "\nCreating conda environment blnd_env for blended TROPOMI processing\n"
+                conda env create --file "$blendedEnvFile"
+            fi
+
+            # DataPathObs contains the operational TROPOMI files.  The IMI
+            # blended product expects the generated BLND files at the root of
+            # its observation directory. The writer adds a "blended"
+            # subdirectory to outdir, so keep its output under the run
+            # directory and point satelliteCache to that final directory.
+            blendedDataRoot="${RunDirs}/blended_tropomi_observations"
+            blendedDataPath="${blendedDataRoot}/blended"
+            blendedWriterPath="${InversionPath}/write_blended_files"
+            mkdir -p "$blendedDataRoot"
+
+            # The writer imports its settings from config.py and processes one
+            # month at a time.  Updating these two values here keeps the
+            # generated files limited to this inversion's date range.
+            writerConfig="${blendedWriterPath}/config.py"
+            sed -i \
+                -e "s|^outdir=.*|outdir=\"${blendedDataRoot}\"|" \
+                "$writerConfig"
+
+            if [[ ! -f "${blendedWriterPath}/resources/model_lgbm.pkl" ]]; then
+                gunzip -k "${blendedWriterPath}/resources/model_lgbm.pkl.gz"
+            fi
+
+            monthDate=$(date -d "${StartDate:0:6}01" +%Y%m%d)
+            finalMonth=$(date -d "${EndDate:0:6}01" +%Y%m%d)
+            while [[ "$monthDate" -le "$finalMonth" ]]; do
+                month=${monthDate:0:6}
+                sourcePattern="${DataPathObs}/S5P_OFFL_L2__CH4____${month}*.nc"
+                if ! compgen -G "$sourcePattern" >/dev/null; then
+                    # TODO: do we want to throw an error if no files are found for a given month?
+                    printf "\nWARNING: No TROPOMI files found for ${month} in ${DataPathObs}\n"
+                    monthDate=$(date -d "${monthDate} +1 month" +%Y%m%d)
+                    continue
+                fi
+
+                sed -i \
+                    -e "s|^src_regex=.*|src_regex=\"${sourcePattern}\"|" \
+                    "$writerConfig"
+                (
+                    cd "$blendedWriterPath"
+                    sbatch -J write_blended -p $SchedulerPartition -t $RequestedTime --mem $RequestedMemory -c $RequestedCPUs --wrap "module load miniforge; conda activate blnd_env; python -B -m scripts.write_blended_files"
+                )
+                monthDate=$(date -d "${monthDate} +1 month" +%Y%m%d)
+            done
+
+            # Replace the temporary link created above with a link to the
+            # generated product directory before validation and the IMI run.
+            rm "$satelliteCache"
+            ln -s "$blendedDataPath" "$satelliteCache"
+        fi
     fi
 fi
 
