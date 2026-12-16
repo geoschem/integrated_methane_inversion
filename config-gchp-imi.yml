@@ -178,7 +178,7 @@ DoHemcoPriorEmis: false
 #  which is exclusive with DoHemcoPriorEmis, default to false
 RegridHemcoPriorEmis: false
 # regrid reference HemcoPriorEmis (assumed to be on C360 grid) to the current GCHP grid (e.g., C36S10)
-ReferencePriorEmisDir: "/home/ec2-user/fsx/output/Global_1yr_2025_C360/hemco_prior_emis/OutputDir"
+ReferencePriorEmisDir: "/home/ec2-user/fsx/dzhang-imi-gchp-output/output/Global_1yr_2025_C360/hemco_prior_emis/OutputDir"
 DoSpinup: false
 DoJacobian: false
 ReDoJacobian: false
@@ -280,7 +280,7 @@ AIRS: false
 ##------------------------------------------------------------------
 
 ## Path for IMI runs and output
-OutputPath: "/home/ec2-user/fsx/output//single_tests_N200_3day_C36S10"
+OutputPath: "/home/ec2-user/fsx/dzhang-imi-gchp-output/output"
 
 ## Path to GEOS-Chem input data
 DataPath: "/home/ec2-user/fsx/dzhang-imi-gchp/ExtData"
