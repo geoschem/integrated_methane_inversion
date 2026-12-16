@@ -7,19 +7,19 @@
 # Test settings
 #--------------------------------------------------------------------------
 
-# Directory with the target face directories. 'output' must be an export DRA
-# with new/changed/delete enabled
-test_dir="${HOME}/fsx/dzhang-imi-gchp-output/output"
-
 # Name of this test. Face configs are kept in <imi_dir>/configs_<test_name>.
 # setup_gchp_imi_jacobian.sh with start_from_scratch=true deletes test_dir
 # only if its folder name is test_name, so faces set up elsewhere (as in
 # test_dir above) are never deleted.
-test_name=dzhang_s3_output_cleanup
+test_name="dzhang_s3_output_cleanup"
+
+# Directory with the target face directories. 'output' must be an export DRA
+# with new/changed/delete enabled
+test_dir="${HOME}/fsx/dzhang-imi-gchp-output/output"
 
 target_prefix=Global_1yr_2025_C36S10 # Do not change!
 start_face=1
-num_faces=220      # For all faces use 220
+num_faces=220     # For all faces use 220
 max_num_tracers=200 # Do not change!
 
 #--------------------------------------------------------------------------
@@ -53,7 +53,7 @@ max_segments_ahead=2
 # submits the processing job with the Inv* settings in the IMI config and
 # waits for it.
 #--------------------------------------------------------------------------
-max_parallel_inversions=220
+max_parallel_inversions=20
 
 # Partition for satellite diagnostics and the inversion stage. Its nodes
 # must have more memory than InversionMemory in the IMI config.
@@ -62,7 +62,6 @@ inversion_partition=ondem16
 # Delete Jacobian run output already used by satellite diagnostics and the
 # inversion stage (true or false). Keep false until pruning has been checked.
 prune_output=true
-
 
 #--------------------------------------------------------------------------
 # Storage on FSx, for run_segments.sh. Within a segment, faces are started
@@ -76,7 +75,7 @@ storage_safety_factor=1.1
 # Release files from FSx that are safely in S3, to free space. They are
 # loaded back from S3 if anything reads them. Needs sudo without a password.
 release_met=true         # met fields every face is done with
-release_products=true    # overpass and .pkl files, once exported to S3
+release_products=false   # overpass and .pkl files, once exported to S3
 release_done_faces=true  # restarts, hourly output and products of faces done with a segment
 met_dir="${HOME}/fsx/dzhang-imi-gchp/ExtData/GEOS_0.25x0.3125/GEOS_FP"
 
