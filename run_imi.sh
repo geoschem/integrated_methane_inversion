@@ -248,18 +248,25 @@ else
             for ((monthOffset = 0; monthOffset < monthCount; monthOffset++)); do
                 monthArray+=("$(date -d "${startMonthDate} +${monthOffset} month" +%Y%m)")
             done
-            monthArraySpec=$(IFS=,; echo "${monthArray[*]}")
+            # Slurm limits index values, so map small indices to the months
+            # computed above using positional arguments in the wrapped shell.
+            monthArraySpec="0-$((${#monthArray[@]} - 1))"
 
-            blendedArrayWrap="module load miniforge; conda activate blnd_env; month=\${SLURM_ARRAY_TASK_ID}; sourcePattern=\"${DataPathObs}/S5P_{OFFL,RPRO,NRTI}_L2__CH4____\${month}*.nc\"; if ! compgen -G \"\${sourcePattern}\" >/dev/null; then printf '\\nWARNING: No TROPOMI files found for \${month} in ${DataPathObs}\\n'; exit 0; fi; jobDir=\"${blendedDataRoot}/writer_\${month}\"; mkdir -p \"\${jobDir}\"; ln -sfn \"${blendedWriterPath}/scripts\" \"\${jobDir}/scripts\"; ln -sfn \"${blendedWriterPath}/resources\" \"\${jobDir}/resources\"; sed -e 's|^outdir=.*|outdir=\"${blendedDataRoot}\"|' -e \"s|^src_regex=.*|src_regex=\\\"\${sourcePattern}\\\"|\" \"${writerConfig}\" > \"\${jobDir}/config.py\"; cd \"\${jobDir}\"; python -B -m scripts.write_blended_files"
+            # the wrapped command creates a new directory for each month to avoid race conditions when multiple months are processed in parallel
+            blendedArrayWrap="set -- ${monthArray[*]}; shift \${SLURM_ARRAY_TASK_ID}; month=\$1; module load miniforge; conda activate blnd_env; sourcePattern=\"${DataPathObs}/S5P_{OFFL,RPRO,NRTI}_L2__CH4____\${month}*.nc\"; if ! compgen -G \"\${sourcePattern}\" >/dev/null; then printf '\\nWARNING: No TROPOMI files found for \${month} in ${DataPathObs}\\n'; exit 0; fi; jobDir=\"${blendedDataRoot}/writer_\${month}\"; mkdir -p \"\${jobDir}\"; ln -sfn \"${blendedWriterPath}/scripts\" \"\${jobDir}/scripts\"; ln -sfn \"${blendedWriterPath}/resources\" \"\${jobDir}/resources\"; sed -e 's|^outdir=.*|outdir=\"${blendedDataRoot}\"|' -e \"s|^src_regex=.*|src_regex=\\\"\${sourcePattern}\\\"|\" \"${writerConfig}\" > \"\${jobDir}/config.py\"; cd \"\${jobDir}\"; python -B -m scripts.write_blended_files"
 
-            sbatch --wait \
+            blendedSubmitCommand=(sbatch --wait \
                 --array="$monthArraySpec" \
                 -J write_blended \
                 -p "$SchedulerPartition" \
                 -t "$RequestedTime" \
                 --mem "$RequestedMemory" \
                 -c "$RequestedCPUs" \
-                --wrap "$blendedArrayWrap"
+                --wrap "$blendedArrayWrap")
+            printf 'Submitting blended TROPOMI array: '
+            printf '%q ' "${blendedSubmitCommand[@]}"
+            printf '\n'
+            "${blendedSubmitCommand[@]}"
 
             # Replace the temporary link created above with a link to the
             # generated product directory before validation and the IMI run.
