@@ -253,7 +253,30 @@ else
             monthArraySpec="0-$((${#monthArray[@]} - 1))"
 
             # the wrapped command creates a new directory for each month to avoid race conditions when multiple months are processed in parallel
-            blendedArrayWrap="set -- ${monthArray[*]}; shift \${SLURM_ARRAY_TASK_ID}; month=\$1; module load miniforge; conda activate blnd_env; sourcePattern=\"${DataPathObs}/S5P_{OFFL,RPRO,NRTI}_L2__CH4____\${month}*.nc\"; if ! compgen -G \"\${sourcePattern}\" >/dev/null; then printf '\\nWARNING: No TROPOMI files found for \${month} in ${DataPathObs}\\n'; exit 0; fi; jobDir=\"${blendedDataRoot}/writer_\${month}\"; mkdir -p \"\${jobDir}\"; ln -sfn \"${blendedWriterPath}/scripts\" \"\${jobDir}/scripts\"; ln -sfn \"${blendedWriterPath}/resources\" \"\${jobDir}/resources\"; sed -e 's|^outdir=.*|outdir=\"${blendedDataRoot}\"|' -e \"s|^src_regex=.*|src_regex=\\\"\${sourcePattern}\\\"|\" \"${writerConfig}\" > \"\${jobDir}/config.py\"; cd \"\${jobDir}\"; python -B -m scripts.write_blended_files"
+            blendedArrayWrap="
+                set -- ${monthArray[*]}
+                shift \${SLURM_ARRAY_TASK_ID}
+                month=\$1
+                module load miniforge
+                conda activate blnd_env
+                for mode in OFFL RPRO NRTI
+                do
+                    sourcePattern=\"${DataPathObs}/S5P_\${mode}_L2__CH4____\${month}*.nc\"
+                    set -- \"${DataPathObs}/S5P_\${mode}_L2__CH4____\${month}\"*.nc
+                    if [ ! -f \"\$1\" ]
+                    then
+                        printf '\\nNo %s TROPOMI files found for %s in %s\\n' \"\${mode}\" \"\${month}\" \"${DataPathObs}\"
+                        continue
+                    fi
+                    jobDir=\"${blendedDataRoot}/writer_\${month}\"
+                    mkdir -p \"\${jobDir}\"
+                    ln -sfn \"${blendedWriterPath}/scripts\" \"\${jobDir}/scripts\"
+                    ln -sfn \"${blendedWriterPath}/resources\" \"\${jobDir}/resources\"
+                    sed -e 's|^outdir=.*|outdir=\"${blendedDataRoot}\"|' -e \"s|^src_regex=.*|src_regex=\\\"\${sourcePattern}\\\"|\" \"${writerConfig}\" > \"\${jobDir}/config.py\"
+                    cd \"\${jobDir}\"
+                    python -B -m scripts.write_blended_files || exit \$?
+                done
+            "
 
             blendedSubmitCommand=(sbatch --wait \
                 --array="$monthArraySpec" \
