@@ -235,27 +235,31 @@ else
                 gunzip -k "${blendedWriterPath}/resources/model_lgbm.pkl.gz"
             fi
 
-            monthDate=$(date -d "${StartDate:0:6}01" +%Y%m%d)
-            finalMonth=$(date -d "${EndDate:0:6}01" +%Y%m%d)
-            while [[ "$monthDate" -le "$finalMonth" ]]; do
-                month=${monthDate:0:6}
-                sourcePattern="${DataPathObs}/S5P_OFFL_L2__CH4____${month}*.nc"
-                if ! compgen -G "$sourcePattern" >/dev/null; then
-                    # TODO: do we want to throw an error if no files are found for a given month?
-                    printf "\nWARNING: No TROPOMI files found for ${month} in ${DataPathObs}\n"
-                    monthDate=$(date -d "${monthDate} +1 month" +%Y%m%d)
-                    continue
-                fi
-
-                sed -i \
-                    -e "s|^src_regex=.*|src_regex=\"${sourcePattern}\"|" \
-                    "$writerConfig"
-                (
-                    cd "$blendedWriterPath"
-                    sbatch -J write_blended -p $SchedulerPartition -t $RequestedTime --mem $RequestedMemory -c $RequestedCPUs --wrap "module load miniforge; conda activate blnd_env; python -B -m scripts.write_blended_files"
-                )
-                monthDate=$(date -d "${monthDate} +1 month" +%Y%m%d)
+            # TODO: we should make this scheduler-agnostic, but for now we assume slurm
+            # Submit a slurm job array to generate the blended files for the inversion period (the processing is done on a per-month basis)
+            startYear=${StartDate:0:4}
+            startMonth=${StartDate:4:2}
+            endYear=${EndDate:0:4}
+            endMonth=${EndDate:4:2}
+            monthCount=$(( (10#$endYear - 10#$startYear) * 12 +
+                10#$endMonth - 10#$startMonth + 1 ))
+            startMonthDate="${StartDate:0:6}01"
+            monthArray=()
+            for ((monthOffset = 0; monthOffset < monthCount; monthOffset++)); do
+                monthArray+=("$(date -d "${startMonthDate} +${monthOffset} month" +%Y%m)")
             done
+            monthArraySpec=$(IFS=,; echo "${monthArray[*]}")
+
+            blendedArrayWrap="module load miniforge; conda activate blnd_env; month=\${SLURM_ARRAY_TASK_ID}; sourcePattern=\"${DataPathObs}/S5P_{OFFL,RPRO,NRTI}_L2__CH4____\${month}*.nc\"; if ! compgen -G \"\${sourcePattern}\" >/dev/null; then printf '\\nWARNING: No TROPOMI files found for \${month} in ${DataPathObs}\\n'; exit 0; fi; jobDir=\"${blendedDataRoot}/writer_\${month}\"; mkdir -p \"\${jobDir}\"; ln -sfn \"${blendedWriterPath}/scripts\" \"\${jobDir}/scripts\"; ln -sfn \"${blendedWriterPath}/resources\" \"\${jobDir}/resources\"; sed -e 's|^outdir=.*|outdir=\"${blendedDataRoot}\"|' -e \"s|^src_regex=.*|src_regex=\\\"\${sourcePattern}\\\"|\" \"${writerConfig}\" > \"\${jobDir}/config.py\"; cd \"\${jobDir}\"; python -B -m scripts.write_blended_files"
+
+            sbatch --wait \
+                --array="$monthArraySpec" \
+                -J write_blended \
+                -p "$SchedulerPartition" \
+                -t "$RequestedTime" \
+                --mem "$RequestedMemory" \
+                -c "$RequestedCPUs" \
+                --wrap "$blendedArrayWrap"
 
             # Replace the temporary link created above with a link to the
             # generated product directory before validation and the IMI run.
