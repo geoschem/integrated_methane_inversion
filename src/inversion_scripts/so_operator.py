@@ -26,7 +26,7 @@ def build_offdiag_so_normal_equations(
     """Off-diagonal-So normal equations via a day-blocked block-Thomas solve.
 
     So = D (I + P) D with D = diag(sqrt(obs_error)) and P_ij = A1 exp(-d/L1) + A2 exp(-d/L2) (two
-    exponentials, hard cutoff). Observations are grouped by day; within a day the correlation block is
+    exponentials; corr_cutoff_km <= 0 disables the cutoff). Observations are grouped by day; within a day the
     LU-factored, adjacent days couple at lag-1 temporal_rho through the block-tridiagonal sweep, so the
     full So is never assembled. Needs per-observation lat, lon and date.
     """
@@ -36,6 +36,8 @@ def build_offdiag_so_normal_equations(
     A1 = float(corr_params["corr_amplitude1"]); L1 = float(corr_params["corr_length1_km"])
     A2 = float(corr_params["corr_amplitude2"]); L2 = float(corr_params["corr_length2_km"])
     cut = float(corr_params["corr_cutoff_km"])
+    if cut <= 0.0:
+        cut = 4.0e4        # no cutoff: exceeds the largest great-circle distance (~20,004 km), so every pair is kept
 
     K = np.asarray(K, dtype=float)
     obs_error = np.asarray(obs_error, dtype=float)
