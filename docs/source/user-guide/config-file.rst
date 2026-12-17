@@ -209,6 +209,8 @@ For more information on using the clustering options take a look at the `cluster
      - Clustering method to use for state vector reduction. (e.g. ``"kmeans"`` or ``"mini-batch-kmeans"``)
    * - ``ClusteringThreshold``
      - Optional value for aggregate DOFS that a cluster must have before being added to the grid. Making this value higher will smooth out the clustering. Default value is ``Estimated_DOFS / NumberOfElements``.
+   * - ``MaxClusterSize``
+     - Optional maximum number of native resolution grid cells that can be aggregated into a single cluster. The actual maximum cluster size may be slightly higher or lower than the specified value. If not specified, the default depends on the model resolution: ``128`` for ``0.125x0.15625`` (C720), ``64`` for ``0.25x0.3125`` (C360), ``32`` for ``0.5x0.625`` (C180), ``16`` for ``2.0x2.5`` (C90), ``8`` for ``4.0x5.0`` (C48), and ``4`` for C24. If ``NumberOfElements`` is too small to cover the domain with clusters of this size, the IMI raises an error; increase ``NumberOfElements`` or ``MaxClusterSize`` to resolve it.
    * - ``NumberOfElements``
      - Number of elements in the reduced dimension state vector. This is only used if ``ReducedDimensionStateVector`` is ``true``.
    * - ``ForcedNativeResolutionElements``
