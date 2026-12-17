@@ -278,8 +278,9 @@ def lognormal_invert(config, state_vector_filepath, jacobian_sf):
             invso_vals = 1.0 / so
             KT_Soinv_K = np.zeros((N, N))
             KT_Soinv_ybgdiff = np.zeros((N, 1))
-            # chunk size for loading matrices. Larger for more speed but needs more memory.
-            chunk = 50000
+            # rows of K loaded at once for the So^-1 K accumulation: larger is faster but uses more memory,
+            # and the result is identical either way, so tune it only for memory. Default 50000.
+            chunk = int(config.get("JacobianChunkSize", 50000))
             for idx_chunk in range(0, m, chunk):  # iterate over rows of K and y to load it
                 next_chunk = min(idx_chunk + chunk, m)
                 Kc = K_full[idx_chunk: next_chunk].astype(np.float64)

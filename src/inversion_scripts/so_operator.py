@@ -2,7 +2,7 @@
 
 Builds K^T So^-1 K, K^T So^-1 (y-F) and (y-F)^T So^-1 (y-F) for an So that is either a plain
 per-observation diagonal or that diagonal plus a same-day two-exponential spatial correlation and an
-adjacent-day temporal correlation, applied by a day-blocked block-Thomas solve (the full n_obs x n_obs
+adjacent-day temporal correlation, applied by a day-blocked block-Thomas solve (the full m_obs x m_obs
 So is never formed). Kept in its own numpy+scipy module so it imports and unit-tests without invert.py's
 satellite/plotting chain; invert.py imports and re-exports it.
 """
@@ -26,8 +26,9 @@ def build_offdiag_so_normal_equations(
     """Off-diagonal-So normal equations via a day-blocked block-Thomas solve.
 
     So = D (I + P) D with D = diag(sqrt(obs_error)) and P_ij = A1 exp(-d/L1) + A2 exp(-d/L2) (two
-    exponentials; corr_cutoff_km <= 0 disables the cutoff). Observations are grouped by day; within a day the
-    LU-factored, adjacent days couple at lag-1 temporal_rho through the block-tridiagonal sweep, so the
+    exponentials; pairs more than corr_cutoff_km apart are taken as uncorrelated, and corr_cutoff_km <= 0 keeps
+    every pair). Observations are grouped by day; within a day the correlation block is LU-factored,
+    adjacent days couple at lag-1 temporal_rho through the block-tridiagonal sweep, so the
     full So is never assembled. Needs per-observation lat, lon and date.
     """
     import scipy.linalg as sla
@@ -118,10 +119,13 @@ def build_offdiag_so_normal_equations(
 
 
 def compute_so_normal_equations(K, delta_y_vec, obs_error, lat, lon, dates, so_corr_params):
-    """Observation-error normal-equation products KTinvSoK, KTinvSoy, ytinvSoy. So is a per-observation
-    diagonal (obs_error), optionally with a same-day two-exponential spatial correlation + adjacent-day
-    temporal correlation (so_corr_params form "two_exponential", day-blocked block-Thomas solve).
-    so_corr_params=None gives the plain diagonal So."""
+    """Build the normal-equation products KTinvSoK, KTinvSoy, ytinvSoy for the observation-error So.
+
+    "Normal equations" is the linear least-squares term for the system (K^T So^-1 K) xhat = K^T So^-1 (y-F);
+    it does not mean normally distributed errors, nor the normal (as opposed to lognormal) inversion -- both
+    solvers call this. So is a per-observation diagonal (obs_error), optionally with a same-day two-exponential
+    spatial correlation + adjacent-day temporal correlation (so_corr_params form "two_exponential", day-blocked
+    block-Thomas solve). so_corr_params=None gives the plain diagonal So."""
     K = np.asarray(K, dtype=float)
     delta_y_vec = np.asarray(delta_y_vec, dtype=float)
     obs_error = np.asarray(obs_error, dtype=float)

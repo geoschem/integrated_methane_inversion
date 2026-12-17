@@ -149,6 +149,7 @@ OffDiagonalObsCovA2: 0.459
 OffDiagonalObsCovL2: 398.0          ## km
 OffDiagonalObsCovTemporalRho: 0.0  ## adjacent-day (lag-1) correlation; 0 disables temporal coupling
 ## OffDiagonalObsCovCutoffKm: 1194  ## spatial cutoff (km); default = 3 * L2; set <= 0 for no cutoff
+## JacobianChunkSize: 50000  ## rows of the Jacobian loaded at once for the lognormal So^-1 K precompute (memory/speed only; result unchanged)
 UseGOOPy: true ## only turn off GOOPy if it's not yet compatible with your IMI configuration; this should not be necessary for most users
 
 ## Setup modules
