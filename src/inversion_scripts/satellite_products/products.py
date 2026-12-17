@@ -58,7 +58,9 @@ class TropomiFamilyProduct(SatelliteProduct):
 
     reader = staticmethod(read_tropomi)
     observation_filter = staticmethod(filter_tropomi)
-    processing_modes: tuple[str, ...] = ()
+    #processing_modes: tuple[str, ...] = ()
+    # Deafult behavior is to process all tropomi files (blended and operational)
+    processing_modes: tuple[str] = ("BLND", "OFFL", "RPRO", "NRTI")
 
     def observation_date(self, path: str | Path) -> datetime.datetime:
         """Extract the start of the TROPOMI acquisition window."""
@@ -210,7 +212,7 @@ class TropomiFamilyProduct(SatelliteProduct):
 class TropomiProduct(TropomiFamilyProduct):
     name = "TROPOMI"
     goopy_raw_product_name = "TROPOMI"
-    processing_modes = ("OFFL", "RPRO", "NRTI")
+    #processing_modes = ("OFFL", "RPRO", "NRTI")
 
     def download(self, start_date: str, end_date: str, destination: Path) -> None:
         from src.utilities.download_TROPOMI import download_operational_TROPOMI
@@ -223,7 +225,7 @@ class TropomiProduct(TropomiFamilyProduct):
 class BlendedTropomiProduct(TropomiFamilyProduct):
     name = "BlendedTROPOMI"
     goopy_raw_product_name = "TROPOMI_blended"
-    processing_modes = ("BLND",)
+    #processing_modes = ("BLND",)
     reader = staticmethod(read_blended)
     observation_filter = staticmethod(filter_blended)
 
