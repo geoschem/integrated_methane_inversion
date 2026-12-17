@@ -10,10 +10,10 @@ Anthropogenic sectors get a two-part block: one part where all cells in a region
 each cell varies on its own. The parts are scaled so the region's total uncertainty equals a target value. A
 region is the whole domain by default, or one country at a time when RespectCountryBorders is set.
 
-Natural sectors carry a small fully-correlated floor from the Saunois global methane budget plus a correlated
+Natural sectors carry a fully-correlated floor from the Saunois global methane budget plus a correlated
 spatial term. Wetlands take their per-cell uncertainty and length from a bundled model-ensemble field,
-correlated by distance (exp(-distance/length)). The minor naturals (reservoirs, lakes, seeps, termites,
-biomass burning) share one generic block: a flat per-cell uncertainty correlated by exp(-distance/length)
+correlated by distance (exp(-distance/length)). The minor naturals (reservoirs, seeps, termites, biomass
+burning) share one generic block: a flat per-cell uncertainty correlated by exp(-distance/length)
 times the cosine similarity of each cell's minor-natural sector composition.
 
 Usage: build_prior_covariance.py StateVectorFile PriorEmisDir config StartDate EndDate nBuffer
@@ -28,7 +28,6 @@ from utils import get_mean_emissions
 from config_utils import load_config
 from build_full_prior_covariance import get_sector_fields, haversine_distance_km, cosine_similarity_matrix
 
-SECONDS_PER_YEAR = 3.1536e7
 GRID_RATIO_DEFAULT = 2.5     # how much a single native cell's uncertainty can exceed the region total
 DEFAULT_UNCERTAINTY = 0.30   # target per-sector uncertainty when the config does not set one
 WETLAND_SIGMA_FLOOR = 0.15   # smallest per-cell wetland uncertainty
@@ -41,15 +40,12 @@ ANTHRO_SECTORS = {
     "Agriculture", "FossilFuels", "Industry", "Transport", "Other", "BiofuelBurn", "OtherAnth",
 }
 
-# Per natural sector: its global emission total (Tg CH4/yr, the domain_fraction denominator) and relative
-# 1-sigma floor amplitude, from Saunois et al. (2025) Global Methane Budget (Table 3).
-SAUNOIS_GLOBAL_TOTALS = {
-    "Wetlands": 159.0, "BiomassBurn": 17.0, "Termites": 10.0,
-    "Seeps": 45.0, "Lakes": 159.0, "Reservoirs": 30.0,
-}
+# Per natural sector: the fully-correlated relative 1-sigma floor, taken as half the range over the central
+# value of the bottom-up estimates in Saunois et al. (2025) Global Methane Budget: wetlands 159 [119-203],
+# seeps 45 [18-63], termites 10 [4-16], open fires 17 [12-24], reservoirs 25 [13-65] Tg/yr. Being a relative
+# error, each applies to a region as it does to the globe, so it is added directly, with no emission-share factor.
 SAUNOIS_GLOBAL_SIGMA = {
-    "Wetlands": 0.26, "Termites": 0.60, "Seeps": 0.50, "Reservoirs": 0.68,
-    "Lakes": 0.68, "BiomassBurn": 0.35,
+    "Wetlands": 0.26, "Termites": 0.60, "Seeps": 0.50, "Reservoirs": 1.04, "BiomassBurn": 0.35,
 }
 
 
@@ -66,26 +62,27 @@ def add_anthropogenic_block(Sa, cells, emis, n_eff, target_uncertainty, grid_rat
     Sa[cells, cells] += (amplitude ** 2) * cell_excess * emis ** 2         # plus an independent per-cell part
 
 
-def add_natural_block(Sa, cells, emis, sigma, distance_km, length_km, floor_sigma=None, domain_fraction=1.0):
+def add_natural_block(Sa, cells, emis, sigma, distance_km, length_km, floor_sigma=None):
     """Add one natural sector block: per-cell uncertainty correlated by distance (exp(-distance/length)),
-    plus an optional fully-correlated floor of size floor_sigma * domain_fraction."""
+    plus an optional fully-correlated floor of relative size floor_sigma, added directly (a relative error
+    applies to a region as it does to the globe)."""
     cell_error = sigma * emis
     Sa[np.ix_(cells, cells)] += np.outer(cell_error, cell_error) * np.exp(-distance_km / length_km)
     if floor_sigma:
-        Sa[np.ix_(cells, cells)] += (floor_sigma * domain_fraction) ** 2 * np.outer(emis, emis)
+        Sa[np.ix_(cells, cells)] += floor_sigma ** 2 * np.outer(emis, emis)
 
 
 def add_minor_natural_block(Sa, cells, emis_by_sector, floor_by_sector, distance_km, length_km):
-    """Add one generic block for the minor natural sectors (reservoirs, lakes, seeps, termites, biomass
-    burning): a flat per-cell uncertainty correlated by exp(-distance/length) times the cosine similarity of
-    each cell's sector composition, plus each sector's floor_sigma * domain_fraction floor."""
+    """Add one generic block for the minor natural sectors (reservoirs, seeps, termites, biomass burning):
+    a flat per-cell uncertainty correlated by exp(-distance/length) times the cosine similarity of each
+    cell's sector composition, plus each sector's fully-correlated relative floor_sigma floor."""
     composition = np.abs(np.column_stack([emis_by_sector[s] for s in emis_by_sector]))
     cell_error = GENERIC_SIGMA * composition.sum(axis=1)
     correlation = np.exp(-distance_km / length_km) * cosine_similarity_matrix(composition)
     Sa[np.ix_(cells, cells)] += np.outer(cell_error, cell_error) * correlation
-    for s, (floor_sigma, domain_fraction) in floor_by_sector.items():
+    for s, floor_sigma in floor_by_sector.items():
         if floor_sigma:
-            Sa[np.ix_(cells, cells)] += (floor_sigma * domain_fraction) ** 2 * np.outer(emis_by_sector[s], emis_by_sector[s])
+            Sa[np.ix_(cells, cells)] += floor_sigma ** 2 * np.outer(emis_by_sector[s], emis_by_sector[s])
 
 
 def decompose(Sa_abs, emis_total, fallback_sigma):
@@ -224,7 +221,7 @@ def main(sv_path, prior_emis_dir, config_path, start_date, end_date, nbuffer_ele
                 regions.add(int(cid))
 
     # natural blocks: wetlands use the bundled ensemble field; the minor naturals share one generic block.
-    # Each carries a Saunois floor scaled by domain_fraction = the domain's clipped share of the Saunois total.
+    # Each carries a fully-correlated Saunois relative-uncertainty floor, added directly (no emission-share scaling).
     distance_km = haversine_distance_km(elem_lat, elem_lon)
     # the bundled wetland field lives in the install tree's resources/. At runtime run_inversion.sh runs a
     # copy of this script from the run dir and passes install_path; __file__ is only beside resources/ in-repo.
@@ -232,25 +229,19 @@ def main(sv_path, prior_emis_dir, config_path, start_date, end_date, nbuffer_ele
     wetland_path = os.path.join(resources_root, "resources", "wetlands", "wetland_ensemble.npz")
     month = int(str(start_date)[4:6])
 
-    def saunois_floor(s, cells):
-        g, g_tot = SAUNOIS_GLOBAL_SIGMA.get(s), SAUNOIS_GLOBAL_TOTALS.get(s)
-        domain_tg = emis[s][cells].sum() * SECONDS_PER_YEAR * 1e-9
-        return g, (min(domain_tg / g_tot, 1.0) if g_tot else 1.0)
-
     if "Wetlands" in emis:
         cells = np.where(emis["Wetlands"] > 0)[0]
         if cells.size:
             sigma, length_km = load_wetland_sigma(wetland_path, elem_lat[cells], elem_lon[cells], month)
-            g, f = saunois_floor("Wetlands", cells)
             add_natural_block(Sa, cells, emis["Wetlands"][cells], sigma, distance_km[np.ix_(cells, cells)],
-                              length_km, floor_sigma=g, domain_fraction=f)
+                              length_km, floor_sigma=SAUNOIS_GLOBAL_SIGMA.get("Wetlands"))
             n_natural_blocks += 1
 
     minor = [s for s in sectors if s not in ANTHRO_SECTORS and s != "Wetlands"]
     cells = np.where(np.sum([emis[s] for s in minor], axis=0) > 0)[0] if minor else np.empty(0, int)
     if cells.size:
         emis_by_sector = {s: emis[s][cells] for s in minor}
-        floor_by_sector = {s: saunois_floor(s, cells) for s in minor}
+        floor_by_sector = {s: SAUNOIS_GLOBAL_SIGMA.get(s) for s in minor}
         add_minor_natural_block(Sa, cells, emis_by_sector, floor_by_sector,
                                 distance_km[np.ix_(cells, cells)], GENERIC_LENGTH_KM)
         n_natural_blocks += 1
