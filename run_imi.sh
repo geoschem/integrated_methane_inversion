@@ -46,6 +46,9 @@ printf "========================================================================
 
 unset _imi_cfg _imi_tag _imi_log _imi_sentinel _imi_prev _imi_ts
 
+# Always update the git submodules before running the IMI
+git submodule update --init --recursive
+
 ##=======================================================================
 ## Import Shell functions
 ##=======================================================================
