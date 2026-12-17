@@ -155,14 +155,12 @@ def lognormal_invert(config, state_vector_filepath, jacobian_sf):
     if config.get("OffDiagonalObsCov", False):
         obs_lat, obs_lon, obs_dates = _load_obs_metadata()
         if obs_lat is not None:
-            L2 = float(config.get("OffDiagonalObsCovL2", 398.0))
             so_corr_params = {
                 "form": "two_exponential",
                 "corr_amplitude1": float(config.get("OffDiagonalObsCovA1", 0.385)),
                 "corr_length1_km": float(config.get("OffDiagonalObsCovL1", 26.0)),
                 "corr_amplitude2": float(config.get("OffDiagonalObsCovA2", 0.459)),
-                "corr_length2_km": L2,
-                "corr_cutoff_km": float(config.get("OffDiagonalObsCovCutoffKm", 3.0 * L2)),
+                "corr_length2_km": float(config.get("OffDiagonalObsCovL2", 398.0)),
                 "temporal_rho": float(config.get("OffDiagonalObsCovTemporalRho", 0.0)),
             }
         else:

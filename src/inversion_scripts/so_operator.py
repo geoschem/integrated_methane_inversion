@@ -25,19 +25,14 @@ def build_offdiag_so_normal_equations(
     """Off-diagonal-So normal equations via a day-blocked block-Thomas solve.
 
     So = D (I + P) D with D = diag(sqrt(obs_error)) and P_ij = A1 exp(-d/L1) + A2 exp(-d/L2) (two
-    exponentials; pairs more than corr_cutoff_km apart are taken as uncorrelated, and corr_cutoff_km <= 0 keeps
-    every pair). Observations are grouped by day; within a day the correlation block is LU-factored,
-    adjacent days couple at lag-1 temporal_rho through the block-tridiagonal sweep, so the
-    full So is never assembled. Needs per-observation lat, lon and date.
+    exponentials in the great-circle distance d). Observations are grouped by day; within a day the
+    correlation block is LU-factored, adjacent days couple at lag-1 temporal_rho through the
+    block-tridiagonal sweep, so the full So is never assembled. Needs per-observation lat, lon and date.
     """
     import scipy.linalg as sla
-    from scipy.spatial import cKDTree
 
     A1 = float(corr_params["corr_amplitude1"]); L1 = float(corr_params["corr_length1_km"])
     A2 = float(corr_params["corr_amplitude2"]); L2 = float(corr_params["corr_length2_km"])
-    cut = float(corr_params["corr_cutoff_km"])
-    if cut <= 0.0:
-        cut = 4.0e4        # no cutoff: exceeds the largest great-circle distance (~20,004 km), so every pair is kept
 
     K = np.asarray(K, dtype=float)
     obs_error = np.asarray(obs_error, dtype=float)
@@ -61,25 +56,10 @@ def build_offdiag_so_normal_equations(
     groups = [np.where(day_index == d)[0] for d in days]
     n_days = len(days)
 
-    mean_lat = np.radians(float(np.mean(lat)))
-    X = np.radians(lon) * np.cos(mean_lat) * 6371.0     # planar coords for the neighbor search
-    Y = np.radians(lat) * 6371.0
-    # inflate the planar search radius so no true great-circle pair within `cut` is missed
-    inflate = max(np.cos(mean_lat) / max(np.cos(np.radians(np.abs(lat).max())), 0.2), 1.0)
-    search_radius = cut * inflate
-
     def corr_block(a, b):
-        """Dense correlation matrix between obs sets a and b (two-exponential within cutoff)."""
-        Bm = np.zeros((len(a), len(b)))
-        ta = cKDTree(np.c_[X[a], Y[a]]); tb = cKDTree(np.c_[X[b], Y[b]])
-        for ia, nbr in enumerate(ta.query_ball_tree(tb, search_radius)):
-            if not nbr:
-                continue
-            jb = np.array(nbr)
-            d = _great_circle_km(lat[a[ia]], lon[a[ia]], lat[b[jb]], lon[b[jb]])
-            keep = d <= cut
-            Bm[ia, jb[keep]] = (A1 * np.exp(-d[keep] / L1) + A2 * np.exp(-d[keep] / L2)) * (1.0 - shrinkage)
-        return Bm
+        """Dense two-exponential correlation matrix between obs sets a and b."""
+        d = _great_circle_km(lat[a][:, None], lon[a][:, None], lat[b][None, :], lon[b][None, :])
+        return (A1 * np.exp(-d / L1) + A2 * np.exp(-d / L2)) * (1.0 - shrinkage)
 
     # forward sweep: LU-factor each day's Schur complement
     B_factor = [None] * n_days
@@ -149,7 +129,7 @@ def compute_so_normal_equations(K, delta_y_vec, obs_error, lat, lon, dates, so_c
             "  Off-diagonal So applied (two-exponential, day-blocked block-Thomas: "
             f"A1={so_corr_params['corr_amplitude1']:.3f} L1={so_corr_params['corr_length1_km']:.0f} km, "
             f"A2={so_corr_params['corr_amplitude2']:.3f} L2={so_corr_params['corr_length2_km']:.0f} km, "
-            f"cutoff={so_corr_params['corr_cutoff_km']:.0f} km, temporal_rho={temporal_rho})"
+            f"temporal_rho={temporal_rho})"
         )
     else:
         # Plain diagonal So (no off-diagonal correlation).

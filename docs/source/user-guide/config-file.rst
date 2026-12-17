@@ -262,15 +262,13 @@ Inversion
    * - ``LengthScalePriorCov``
      - Spatial length scale in km used when building the off-diagonal prior covariance matrix. Only used if ``OffDiagonalPriorCov`` is ``true``. Default value is ``25``.
    * - ``OffDiagonalObsCov``
-     - Boolean for whether the observational error covariance matrix (So) includes off-diagonal terms. When ``true``, So gains a same-day two-exponential spatial correlation plus an optional adjacent-day temporal correlation, applied exactly by a day-blocked block-Thomas solve; it works with the normal, softplus, and lognormal solvers. The default correlation parameters below are fit to the observation-minus-model residuals of the South America inversion in Hancock et al. (in prep) and should be re-fit for other domains. Default value is ``false`` (diagonal So).
+     - Boolean for whether the observational error covariance matrix (So) includes off-diagonal terms. When ``true``, So gains a same-day two-exponential spatial correlation plus an optional adjacent-day temporal correlation, applied exactly by a day-blocked block-Thomas solve; it works with the normal, softplus, and lognormal solvers. The default correlation parameters below are fit to the observation-minus-model residuals of the South America inversion in Hancock et al. (in prep); they can be re-fit for other domains but are reasonable defaults as supplied. Default value is ``false`` (diagonal So).
    * - ``OffDiagonalObsCovA1`` / ``OffDiagonalObsCovL1``
      - Amplitude and length scale (km) of the first (short-range) exponential in the spatial correlation ``rho(d) = A1 exp(-d/L1) + A2 exp(-d/L2)``. Only used if ``OffDiagonalObsCov`` is ``true``. Default values are ``0.385`` and ``26``.
    * - ``OffDiagonalObsCovA2`` / ``OffDiagonalObsCovL2``
      - Amplitude and length scale (km) of the second (long-range) exponential in the spatial correlation. Only used if ``OffDiagonalObsCov`` is ``true``. Default values are ``0.459`` and ``398``.
    * - ``OffDiagonalObsCovTemporalRho``
      - Lag-1 (adjacent-day) temporal correlation applied to the same-day spatial block; ``0`` disables temporal coupling. Only used if ``OffDiagonalObsCov`` is ``true``. Default value is ``0``.
-   * - ``OffDiagonalObsCovCutoffKm``
-     - Distance in km beyond which observation pairs are treated as uncorrelated (this bounds the neighbor search and drops negligible far-field correlations). Set to ``0`` or less for no cutoff (an exact dense within-day solve). Only used if ``OffDiagonalObsCov`` is ``true``. Default value is ``3 * L2``.
    * - ``JacobianChunkSize``
      - Number of Jacobian rows loaded at once when accumulating the So-weighted normal equations in the lognormal solver. A memory/speed knob only; the result is identical regardless of its value. Default value is ``50000``.
    * - ``ReferenceRunDir``

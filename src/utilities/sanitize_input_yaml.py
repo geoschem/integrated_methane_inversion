@@ -159,7 +159,6 @@ optional_rules: Dict[str, Rule] = {
     "OffDiagonalObsCovA2": float,
     "OffDiagonalObsCovL2": float,
     "OffDiagonalObsCovTemporalRho": float,
-    "OffDiagonalObsCovCutoffKm": float,
     "JacobianChunkSize": int,  # rows of K loaded at once for the So^-1 K precompute (memory/speed only)
 }
 

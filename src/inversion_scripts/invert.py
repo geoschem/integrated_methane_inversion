@@ -789,17 +789,15 @@ if __name__ == "__main__":
     prebuilt_prior_err_covariance = config["OffDiagonalPriorCov"]
 
     # Off-diagonal So: two-exponential spatial correlation + optional adjacent-day temporal correlation.
-    # Diagonal So by default; the parameters are region-specific, re-fit per domain.
+    # Diagonal So by default; the defaults are fit to the South America residuals (Hancock et al., in prep).
     so_corr_params = None
     if config.get("OffDiagonalObsCov", False):
-        L2 = float(config.get("OffDiagonalObsCovL2", 398.0))
         so_corr_params = {
             "form": "two_exponential",
             "corr_amplitude1": float(config.get("OffDiagonalObsCovA1", 0.385)),
             "corr_length1_km": float(config.get("OffDiagonalObsCovL1", 26.0)),
             "corr_amplitude2": float(config.get("OffDiagonalObsCovA2", 0.459)),
-            "corr_length2_km": L2,
-            "corr_cutoff_km": float(config.get("OffDiagonalObsCovCutoffKm", 3.0 * L2)),
+            "corr_length2_km": float(config.get("OffDiagonalObsCovL2", 398.0)),
             "temporal_rho": float(config.get("OffDiagonalObsCovTemporalRho", 0.0)),
         }
 
