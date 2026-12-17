@@ -270,7 +270,7 @@ Inversion
    * - ``OffDiagonalObsCovTemporalRho``
      - Lag-1 (adjacent-day) temporal correlation applied to the same-day spatial block; ``0`` disables temporal coupling. Only used if ``OffDiagonalObsCov`` is ``true``. Default value is ``0``.
    * - ``JacobianChunkSize``
-     - Number of Jacobian rows loaded at once when accumulating the So-weighted normal equations in the lognormal solver. A memory/speed knob only; the result is identical regardless of its value. Default value is ``50000``.
+     - Number of Jacobian rows loaded at once when accumulating the So^-1 products in the lognormal solver. A memory/speed knob only; the result is identical regardless of its value. Default value is ``50000``.
    * - ``ReferenceRunDir``
      - Path to the reference run directory containing previously generated Jacobian. Only used if ``PrecomputedJacobian`` is ``true``.
    * - ``UseGOOPy``

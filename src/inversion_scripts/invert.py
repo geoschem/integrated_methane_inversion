@@ -18,7 +18,7 @@ from src.inversion_scripts.utils import (
 )
 from src.utilities.config_utils import load_config
 from src.inversion_scripts.satellite_products import get_satellite_product
-from src.inversion_scripts.so_operator import compute_so_normal_equations
+from src.inversion_scripts.so_operator import compute_soinv_products
 
 
 def align_obs_rows_with_reference(obs_GC, obs_GC_ref):
@@ -479,7 +479,7 @@ def do_inversion(
             raise ValueError(
                 "Off-diagonal So is enabled but no observations were found in the inversion domain."
             )
-        KTinvSoK, KTinvSoyKxA, _ = compute_so_normal_equations(
+        KTinvSoK, KTinvSoyKxA, _ = compute_soinv_products(
             np.vstack(K_blocks),
             np.concatenate(dy_blocks),
             np.concatenate(oe_blocks),

@@ -1,4 +1,4 @@
-"""Observation-error normal-equation operator (the off-diagonal So model).
+"""Observation-error covariance operator (the off-diagonal So model).
 
 Builds K^T So^-1 K, K^T So^-1 (y-F) and (y-F)^T So^-1 (y-F) for an So that is either a plain
 per-observation diagonal or that diagonal plus a same-day two-exponential spatial correlation and an
@@ -18,11 +18,11 @@ def _great_circle_km(lat1, lon1, lat2, lon2):
     return 2.0 * R * np.arcsin(np.sqrt(np.clip(a, 0.0, 1.0)))
 
 
-def build_offdiag_so_normal_equations(
+def build_offdiag_soinv_products(
     K, delta_y_vec, obs_error, lat, lon, dates, corr_params,
     temporal_rho=0.0, shrinkage=0.0,
 ):
-    """Off-diagonal-So normal equations via a day-blocked block-Thomas solve.
+    """So^-1 products for the off-diagonal So, via a day-blocked block-Thomas solve.
 
     So = D (I + P) D with D = diag(sqrt(obs_error)) and P_ij = A1 exp(-d/L1) + A2 exp(-d/L2) (two
     exponentials in the great-circle distance d). Observations are grouped by day; within a day the
@@ -97,14 +97,12 @@ def build_offdiag_so_normal_equations(
     return KTinvSoK, KTinvSoy, ytinvSoy
 
 
-def compute_so_normal_equations(K, delta_y_vec, obs_error, lat, lon, dates, so_corr_params):
-    """Build the normal-equation products KTinvSoK, KTinvSoy, ytinvSoy for the observation-error So.
-
-    "Normal equations" is the linear least-squares term for the system (K^T So^-1 K) xhat = K^T So^-1 (y-F);
-    it does not mean normally distributed errors, nor the normal (as opposed to lognormal) inversion -- both
-    solvers call this. So is a per-observation diagonal (obs_error), optionally with a same-day two-exponential
-    spatial correlation + adjacent-day temporal correlation (so_corr_params form "two_exponential", day-blocked
-    block-Thomas solve). so_corr_params=None gives the plain diagonal So."""
+def compute_soinv_products(K, delta_y_vec, obs_error, lat, lon, dates, so_corr_params):
+    """Build the So^-1 products KTinvSoK = K^T So^-1 K, KTinvSoy = K^T So^-1 (y-F) and
+    ytinvSoy = (y-F)^T So^-1 (y-F) -- the pieces both the normal and lognormal inversions assemble into
+    their linear system. So is a per-observation diagonal (obs_error), optionally with a same-day
+    two-exponential spatial correlation + adjacent-day temporal correlation (so_corr_params form
+    "two_exponential", day-blocked block-Thomas solve). so_corr_params=None gives the plain diagonal So."""
     K = np.asarray(K, dtype=float)
     delta_y_vec = np.asarray(delta_y_vec, dtype=float)
     obs_error = np.asarray(obs_error, dtype=float)
@@ -122,7 +120,7 @@ def compute_so_normal_equations(K, delta_y_vec, obs_error, lat, lon, dates, so_c
                 "exact day-blocked solve."
             )
         temporal_rho = float(so_corr_params.get("temporal_rho", 0.0))
-        KTinvSoK, KTinvSoy, ytinvSoy = build_offdiag_so_normal_equations(
+        KTinvSoK, KTinvSoy, ytinvSoy = build_offdiag_soinv_products(
             K, delta_y_vec, obs_error, lat, lon, dates, so_corr_params, temporal_rho=temporal_rho,
         )
         print(

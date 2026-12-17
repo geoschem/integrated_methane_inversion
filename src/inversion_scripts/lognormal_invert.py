@@ -13,7 +13,7 @@ import xarray as xr
 from netCDF4 import Dataset
 from src.inversion_scripts.utils import ensure_float_list
 from src.inversion_scripts.make_gridded_posterior import make_gridded_posterior
-from src.inversion_scripts.so_operator import compute_so_normal_equations
+from src.inversion_scripts.so_operator import compute_soinv_products
 from src.utilities.config_utils import load_config
 
 
@@ -267,7 +267,7 @@ def lognormal_invert(config, state_vector_filepath, jacobian_sf):
         # off-diagonal two-exponential model is applied exactly by the shared day-blocked operator.
         print('precomputing static matrices')
         if so_corr_params is not None:
-            KT_Soinv_K, v_so, _ = compute_so_normal_equations(
+            KT_Soinv_K, v_so, _ = compute_soinv_products(
                 K_full, np.asarray(y_ybkg_diff).flatten(), so,
                 obs_lat, obs_lon, obs_dates, so_corr_params,
             )
