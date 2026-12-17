@@ -3,8 +3,7 @@
 Builds K^T So^-1 K, K^T So^-1 (y-F) and (y-F)^T So^-1 (y-F) for an So that is either a plain
 per-observation diagonal or that diagonal plus a same-day two-exponential spatial correlation and an
 adjacent-day temporal correlation, applied by a day-blocked block-Thomas solve (the full m_obs x m_obs
-So is never formed). Kept in its own numpy+scipy module so it imports and unit-tests without invert.py's
-satellite/plotting chain; invert.py imports and re-exports it.
+So is never formed).
 """
 
 import numpy as np
