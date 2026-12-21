@@ -1562,6 +1562,7 @@ def export_visualization_outputs(
             "gamma",
             "prior_err_bc",
             "prior_err_oh",
+            "prior_err_buffer",
         ]
         for member in ens_inv_result.ensemble.values:
             row = {"EnsembleMember": int(member)}
@@ -1742,6 +1743,10 @@ def map_files_to_reference(
 def get_last_roi_element(sv_ds, buffer_rings):
     if "number_roi_elements" in sv_ds.attrs:
         return int(sv_ds.attrs["number_roi_elements"])
+    # No buffer rings (e.g. a global inversion) means no buffer elements, so
+    # every element in the state vector is in the region of interest
+    if buffer_rings == 0:
+        return int(sv_ds["StateVector"].max())
     warnings.warn(
         "State vector file has no 'number_roi_elements' attribute; inferring "
         f"the last ROI element by trimming BufferRings + 4 = {buffer_rings + 4} cells "
