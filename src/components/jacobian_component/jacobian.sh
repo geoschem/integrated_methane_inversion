@@ -578,6 +578,39 @@ cd \${RUNDIR}" jacobian_runs/run_jacobian_simulations.sh
 
     popd
 
+    # Run the background simulation if lognormal errors enabled
+    if "$LognormalErrors"; then
+        printf "\n=== SUBMITTING BACKGROUND SIMULATION ===\n"
+
+	cd ${RunDirs}/jacobian_runs
+        cp ${InversionPath}/src/geoschem_run_scripts/run_bkgd_simulation.sh ./
+        RunDuration=$(get_run_duration "$StartDate" "$EndDate")
+        sed -i -e "s:{RunName}:${RunName}:g" \
+               -e "s:{InversionPath}:${InversionPath}:g" \
+               -e "s:{UseGCHP}:${UseGCHP}:g" \
+               -e "s:{StartDate}:${StartDate}:g" \
+               -e "s:{RunDuration}:${RunDuration}:g" \
+               run_bkgd_simulation.sh
+
+        # Submit background simulation to job scheduler
+        if "$UseGCHP"; then
+            sbatch --mem $RequestedMemory \
+                    -c 1 \
+                    -N $NUM_NODES \
+                    -n $TOTAL_CORES \
+                    -t $RequestedTime \
+                    -p $SchedulerPartition \
+                    -W run_bkgd_simulation.sh
+	    wait
+        else
+            submit_job $SchedulerType false $RequestedMemory $RequestedCPUs $RequestedTime $SchedulerPartition run_bkgd_simulation.sh
+        fi
+
+	# check if background simulation exited with non-zero exit code
+	[ ! -f ".error_status_file.txt" ] || imi_failed $LINENO jacobian.sh
+        printf "\n=== DONE BACKGROUND SIMULATION ===\n"
+    fi
+
     if ! "$PrecomputedJacobian"; then
 
         cd ${RunDirs}/jacobian_runs
@@ -588,36 +621,6 @@ cd \${RUNDIR}" jacobian_runs/run_jacobian_simulations.sh
         printf "\n=== SUBMITTING JACOBIAN SIMULATIONS ===\n"
         # Submit job to job scheduler
         source submit_jacobian_simulations_array.sh
-
-        if "$LognormalErrors"; then
-            # Submit background simulation to job scheduler
-            printf "\n=== SUBMITTING BACKGROUND SIMULATION ===\n"
-
-            cp ${InversionPath}/src/geoschem_run_scripts/run_bkgd_simulation.sh ./
-            RunDuration=$(get_run_duration "$StartDate" "$EndDate")
-            
-            sed -i -e "s:{RunName}:${RunName}:g" \
-                -e "s:{InversionPath}:${InversionPath}:g" \
-                -e "s:{UseGCHP}:${UseGCHP}:g" \
-                -e "s:{StartDate}:${StartDate}:g" \
-                -e "s:{RunDuration}:${RunDuration}:g" \
-                run_bkgd_simulation.sh
-            
-            if "$UseGCHP"; then
-                sbatch --mem $RequestedMemory \
-                    -c 1 \
-                    -N $NUM_NODES \
-                    -n $TOTAL_CORES \
-                    -t $RequestedTime \
-                    -p $SchedulerPartition \
-                    -W run_bkgd_simulation.sh
-		wait
-            else
-                submit_job $SchedulerType false $RequestedMemory $RequestedCPUs $RequestedTime $SchedulerPartition run_bkgd_simulation.sh
-            fi
-
-            printf "\n=== DONE BACKGROUND SIMULATION ===\n"
-        fi
 
         # check if any jacobians exited with non-zero exit code
         [ ! -f ".error_status_file.txt" ] || imi_failed $LINENO jacobian.sh
@@ -674,26 +677,6 @@ cd \${RUNDIR}" jacobian_runs/run_jacobian_simulations.sh
 
         [ ! -f ".error_status_file.txt" ] || imi_failed $LINENO
         printf "=== DONE PRIOR SIMULATION ===\n"
-
-        # Run the background simulation if lognormal errors enabled
-        if "$LognormalErrors"; then
-            printf "\n=== SUBMITTING BACKGROUND SIMULATION ===\n"
-            if "$UseGCHP"; then
-                sbatch --mem $RequestedMemory \
-                    -c 1 \
-                    -N $NUM_NODES \
-                    -n $TOTAL_CORES \
-                    -t $RequestedTime \
-                    -p $SchedulerPartition \
-                    -W run_bkgd_simulation.sh
-		wait
-            else
-		submit_job $SchedulerType false $RequestedMemory $RequestedCPUs $RequestedTime $SchedulerPartition run_bkgd_simulation.sh
-            fi
-            # check if background simulation exited with non-zero exit code
-            [ ! -f ".error_status_file.txt" ] || imi_failed $LINENO jacobian.sh
-            printf "=== DONE BACKGROUND SIMULATION ===\n"
-        fi
 
         # Get Jacobian scale factors
         python ${InversionPath}/src/inversion_scripts/get_jacobian_scalefactors.py $jacobian_period $RunDirs $ReferenceRunDir $KalmanMode

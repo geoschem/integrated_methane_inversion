@@ -22,11 +22,12 @@ from src.inversion_scripts.utils import (
     sum_total_emissions,
     plot_field,
     plot_field_gchp, # note we need to set vmin and vmax to make it proper for all cubic faces
-    calculate_superobservation_error,
+    calculate_tropomi_superobservation_error,
     species_molar_mass,
     mixing_ratio_conv_factor,
     get_mean_emissions,
     get_posterior_emissions,
+    get_last_roi_element,
 )
 from src.utilities.config_utils import load_config
 from src.inversion_scripts.satellite_products import (
@@ -107,10 +108,8 @@ def imi_preview(
     state_vector_labels = state_vector["StateVector"]
 
     # Identify the last element of the region of interest
-    last_ROI_element = int(state_vector_labels.isel(
-        lat=slice(config["BufferRings"] + 4, -config["BufferRings"] - 4),
-        lon=slice(config["BufferRings"] + 4, -config["BufferRings"] - 4)
-    ).max())
+    buffer_rings = config["BufferRings"] if config["isRegional"] else 0
+    last_ROI_element = get_last_roi_element(state_vector, buffer_rings)
 
     if config['UseGCHP']:
         basedir = os.path.expandvars(
@@ -334,7 +333,7 @@ def imi_preview(
         vmax=species_max,
         lon_bounds=lon_bounds,
         lat_bounds=lat_bounds,
-        title=f"Satellite $X_{species}$",
+        title=f"Satellite X_{species}",
         cbar_label="Column mixing ratio (ppb)",
         mask=mask if config["isRegional"] else None,
         only_ROI=False,
@@ -472,7 +471,8 @@ def imi_preview(
             sensitivities,
             cmap=cc.cm.CET_L19,
             vmin=0,
-            vmax=np.nanpercentile(sensitivities.values, 95),
+#            vmax=np.nanpercentile(sensitivities.values, 95),
+            vmax=np.nanmax(sensitivities.values),
             lon_bounds=lon_bounds,
             lat_bounds=lat_bounds,
             title="Estimated Averaging kernel sensitivities",
@@ -659,10 +659,8 @@ def estimate_averaging_kernel(
     state_vector_labels = state_vector["StateVector"]
 
     # Identify the last element of the region of interest
-    last_ROI_element = int(state_vector_labels.isel(
-        lat=slice(config["BufferRings"] + 4, -config["BufferRings"] - 4),
-        lon=slice(config["BufferRings"] + 4, -config["BufferRings"] - 4)
-    ).max())
+    buffer_rings = config["BufferRings"] if config["isRegional"] else 0
+    last_ROI_element = get_last_roi_element(state_vector, buffer_rings)
 
     # Whether to use observations over water?
     use_water_obs = config["UseWaterObs"] if "UseWaterObs" in config.keys() else False
@@ -991,18 +989,19 @@ def estimate_averaging_kernel(
     sA = sigmaA * emissions_kgs_per_m2
     sO = config["ObsError"][0] if isinstance(config["ObsError"], list) else config["ObsError"]
 
+    # TODO: should we update this to use the satellite product's superobservation error calculation instead of the TROPOMI-specific one?
     # Calculate superobservation error to use in averaging kernel sensitivity equation
     # from P observations per grid cell = number of observations per grid cell / number of super-observations
     # P is number of observations per grid cell (native state vector element)
     P = np.array(num_obs) / m_superi
     P = np.nan_to_num(P)  # replace nan with 0
-    s_superO_1 = calculate_superobservation_error(
+    s_superO_1 = calculate_tropomi_superobservation_error(
         sO, 1
     )  # for handling cells with 0 observations (avoid divide by 0)
 
     # list containing superobservation error per state vector element
     s_superO_p = [
-        calculate_superobservation_error(sO, element) if element >= 1.0 else s_superO_1
+        calculate_tropomi_superobservation_error(sO, element) if element >= 1.0 else s_superO_1
         for element in P
     ]
     s_superO = np.array(s_superO_p) / mixing_ratio_conv_factor(species) # convert to mixing ratio
